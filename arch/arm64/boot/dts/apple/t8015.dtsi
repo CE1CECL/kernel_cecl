@@ -10,6 +10,7 @@
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/interrupt-controller/apple-aic.h>
 #include <dt-bindings/interrupt-controller/irq.h>
+#include <dt-bindings/phy/phy.h>
 #include <dt-bindings/pinctrl/apple.h>
 #include <dt-bindings/spmi/spmi.h>
 
@@ -335,12 +336,79 @@
 			status = "disabled";
 		};
 
+		bus@230000000 {
+			compatible = "apple,t8015-usb-complex", "simple-pm-bus";
+			#address-cells = <2>;
+			#size-cells = <2>;
+			dma-ranges = <0x0 0x00000000 0x8 0x00000000 0x1 0x00000000>;
+			ranges;
+
+			reg = <0x2 0x30000000 0x0 0x60>;
+			power-domains = <&ps_usb>;
+
+			ausbphy0: phy@230000060 {
+				compatible = "apple,t8015-ausb-phy", "apple,ausb-phy";
+				reg = <0x2 0x30000060 0x0 0x20>;
+				power-domains = <&ps_usbctlreg>;
+				#phy-cells = <1>;
+				/* Tunables to be filled by loader */
+			};
+
+			usbdev: usbdev@230100000 {
+				compatible = "apple,t8015-dwc2", "apple,dwc2";
+				reg = <0x2 0x30100000 0x0 0x10000>;
+				interrupts = <AIC_IRQ 324 IRQ_TYPE_LEVEL_HIGH>;
+				clocks = <&clkref>;
+				clock-names = "otg";
+				phys = <&ausbphy0 PHY_TYPE_USB2>;
+				phy-names = "usb2-phy";
+				power-domains = <&ps_usb2dev>;
+				resets = <&ps_usb2dev>;
+				dr_mode = "peripheral";
+			};
+
+#if 0
+			ehci0: usb-ehci@230200000 {
+				compatible = "apple,t8015-ehci", "generic-ehci";
+				reg = <0x2 0x30200000 0x0 0x10000>;
+				interrupts = <AIC_IRQ 319 IRQ_TYPE_LEVEL_HIGH>;
+				power-domains = <&ps_usb2host0>;
+			};
+
+			ohci0: usb-ohci@230300000 {
+				compatible = "apple,t8015-ohci", "generic-ohci";
+				reg = <0x2 0x30300000 0x0 0x10000>;
+				interrupts = <AIC_IRQ 320 IRQ_TYPE_LEVEL_HIGH>;
+				power-domains = <&ps_usb2host0_ohci>;
+			};
+
+			ehci1: usb-ehci@230400000 {
+				compatible = "apple,t8015-ehci", "generic-ehci";
+				reg = <0x2 0x30400000 0x0 0x10000>;
+				interrupts = <AIC_IRQ 321 IRQ_TYPE_LEVEL_HIGH>;
+				power-domains = <&ps_usb2host1>;
+			};
+#endif
+		};
+
 		aic: interrupt-controller@232100000 {
 			compatible = "apple,t8015-aic", "apple,aic";
 			reg = <0x2 0x32100000 0x0 0x8000>;
 			#interrupt-cells = <3>;
 			interrupt-controller;
 			power-domains = <&ps_aic>;
+
+			affinities {
+				e-core-pmu-affinity {
+					apple,fiq-index = <AIC_CPU_PMU_E>;
+					cpus = <&cpu_e0 &cpu_e1 &cpu_e2 &cpu_e3>;
+				};
+
+				p-core-pmu-affinity {
+					apple,fiq-index = <AIC_CPU_PMU_P>;
+					cpus = <&cpu_p0 &cpu_p1>;
+				};
+			};
 		};
 
 		pmgr: power-management@232000000 {
@@ -426,6 +494,57 @@
 			reg = <0x2 0x35180700 0x0 0x100>;
 			#address-cells = <2>;
 			#size-cells = <0>;
+
+			pmic@f {
+				compatible = "apple,calpe-pmic", "apple,spmi-pmic";
+				reg = <0xf SPMI_USID>;
+				#address-cells = <1>;
+				#size-cells = <1>;
+
+				rtc@1400 {
+					compatible = "apple,agnes-pmic-rtc", "apple,antigua-pmic-rtc";
+					reg = <0x1400 0x10>;
+					nvmem-cells = <&rtc_offset>;
+					nvmem-cell-names = "rtc_offset";
+				};
+
+				nvmem@6000 {
+					compatible = "apple,pmic-nvmem";
+					reg = <0x6000 0x300>;
+
+					nvmem-layout {
+						compatible = "fixed-layout";
+						#address-cells = <1>;
+						#size-cells = <1>;
+
+						boot_stage: boot-stage@1 {
+							reg = <0x1 0x1>;
+						};
+
+						boot_error_count: boot-error-count@2,0 {
+							reg = <0x2 0x1>;
+							bits = <0 4>;
+						};
+
+						panic_count: panic-count@2,4 {
+							reg = <0x2 0x1>;
+							bits = <4 4>;
+						};
+
+						boot_error_stage: boot-error-stage@3 {
+							reg = <0x3 0x1>;
+						};
+
+						shutdown_flag: shutdown-flag@f {
+							reg = <0xf 0x1>;
+						};
+
+						rtc_offset: rtc-offset@4 {
+							reg = <0x4 0x4>;
+						};
+					};
+				};
+			};
 		};
 
 		pinctrl_nub: pinctrl@2351f0000 {
@@ -461,6 +580,28 @@
 			interrupts = <AIC_IRQ 172 IRQ_TYPE_LEVEL_HIGH>;
 		};
 
+		smc: smc@236000100 {
+			compatible = "apple,t8015-smc", "apple,t8103-smc";
+			reg = <0x2 0x36000100 0x0 0x100>,
+				<0x2 0x36e00000 0x0 0x40000>;
+			reg-names = "smc", "sram";
+			mboxes = <&smc_mbox>;
+			power-domains = <&ps_smc_cpu>;
+
+			smc_hwmon: hwmon {
+				compatible = "apple,smc-hwmon";
+			};
+
+			smc_reboot: reboot {
+				compatible = "apple,t8015-smc-reboot";
+				nvmem-cells = <&shutdown_flag>, <&boot_stage>,
+					<&boot_error_count>, <&panic_count>;
+				nvmem-cell-names = "shutdown_flag", "boot_stage",
+					"boot_error_count", "panic_count";
+				/* To be filled by loader */
+			};
+		};
+
 		pinctrl_smc: pinctrl@236024000 {
 			compatible = "apple,t8015-pinctrl", "apple,pinctrl";
 			reg = <0x2 0x36024000 0x0 0x4000>;
@@ -480,11 +621,19 @@
 				     <AIC_IRQ 203 IRQ_TYPE_LEVEL_HIGH>,
 				     <AIC_IRQ 204 IRQ_TYPE_LEVEL_HIGH>,
 				     <AIC_IRQ 205 IRQ_TYPE_LEVEL_HIGH>;
-			/*
-			 * SMC is not yet supported and accessing this pinctrl while SMC is
-			 * suspended results in a hang.
-			 */
-			status = "disabled";
+		};
+
+		smc_mbox: mbox@236808000 {
+			compatible = "apple,t8015-asc-mailbox";
+			reg = <0x2 0x36808000 0x0 0x4000>;
+			interrupt-parent = <&aic>;
+			interrupts = <AIC_IRQ 209 IRQ_TYPE_LEVEL_HIGH>,
+				<AIC_IRQ 210 IRQ_TYPE_LEVEL_HIGH>,
+				<AIC_IRQ 211 IRQ_TYPE_LEVEL_HIGH>,
+				<AIC_IRQ 212 IRQ_TYPE_LEVEL_HIGH>;
+			interrupt-names = "send-empty", "send-not-empty",
+				"recv-empty", "recv-not-empty";
+			#mbox-cells = <0>;
 		};
 
 		ans_mbox: mbox@257008000 {
@@ -529,6 +678,18 @@
 		/* Note that A11 doesn't actually have a hypervisor (EL2 is not implemented). */
 		interrupts = <AIC_FIQ AIC_TMR_GUEST_PHYS IRQ_TYPE_LEVEL_HIGH>,
 			     <AIC_FIQ AIC_TMR_GUEST_VIRT IRQ_TYPE_LEVEL_HIGH>;
+	};
+
+	pmu-e {
+		compatible = "apple,mistral-pmu";
+		interrupt-parent = <&aic>;
+		interrupts = <AIC_FIQ AIC_CPU_PMU_E IRQ_TYPE_LEVEL_HIGH>;
+	};
+
+	pmu-p {
+		compatible = "apple,monsoon-pmu";
+		interrupt-parent = <&aic>;
+		interrupts = <AIC_FIQ AIC_CPU_PMU_P IRQ_TYPE_LEVEL_HIGH>;
 	};
 };
 
