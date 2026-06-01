@@ -6119,11 +6119,11 @@ static const struct of_device_id dsi_of_match[] = {
 		.compatible = "osddisplays,osd101t2045-53ts",
 		.data = &osd101t2045_53ts
 	}, {
-		/* Must be the last entry */
-		.compatible = "panel-dsi",
-	}, {
 		.compatible = "samsung,tc358764-ltl101al06-simple",
 		.data = &tc358764_ltl101a106
+	}, {
+		/* Must be the last entry */
+		.compatible = "panel-dsi",
 	}, {
 		/* sentinel */
 	}
