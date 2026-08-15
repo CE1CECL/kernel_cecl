@@ -92,12 +92,3 @@ endif
 source "drivers/gpu/trace/Kconfig"
 
 endmenu
-config FB_RDC
-	tristate "RDC M2010/M2012 support"
-	depends on FB && PCI 
-	help
-	  This driver supports RDC M2012/M2010 VGA. 
-
-	  The driver currently can be built as a built-in driver only.
-          Built as a kernel module(.ko) is failed on pass of options
-
