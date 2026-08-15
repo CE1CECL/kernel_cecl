@@ -23,3 +23,6 @@ obj-$(CONFIG_VIDEOMODE_HELPERS) += of_display_timing.o of_videomode.o
 endif
 
 obj-y				  += rdc/
+
+#RDC Frame Buffer Driver
+obj-$(CONFIG_FB_RDC) += rdc/

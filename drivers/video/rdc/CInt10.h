@@ -15,12 +15,19 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  *
  * For technical support : 
- *     <rdc_fb@rdc.com.tw>
+ *     <rdc_xorg@rdc.com.tw>
  */
 
 
 
-#define     CBIOS_DEBUG             0
+
+#define     CBIOS_DEBUG             1
+
+#if CBIOS_DEBUG
+    #define PRINTK(fmt, args...)    printk(fmt, ##args)
+#else
+    #define PRINTK(fmt, args...)
+#endif
 
 
 #define VBEFunctionCallSuccessful   0x004F

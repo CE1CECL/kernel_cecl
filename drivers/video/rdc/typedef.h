@@ -15,7 +15,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  *
  * For technical support : 
- *     <rdc_fb@rdc.com.tw>
+ *     <rdc_xorg@rdc.com.tw>
  */
 
 

@@ -3,7 +3,7 @@
 #
 
 
-obj-y		  += rdcfb.o
+obj-$(CONFIG_FB_RDC)		  += rdcfb.o
 
 
 rdcfb-y	:= rdcfbdev.o CInt10.o
